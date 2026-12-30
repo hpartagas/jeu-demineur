@@ -1,6 +1,6 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.1';
+const VERSION='1.2';
 const W=18,H=39,N=W*H,MINES=128,CW=390/W;
 let CH=844/H;
 
@@ -84,7 +84,12 @@ function mine(x,y){
 
 // ----- doigts : toucher, déplacer, zoomer à deux doigts (molette sur PC)
 const ZMAX=3.5,MARGE=96; // la marge permet de remonter les dernières lignes au-dessus de l'ovale
-function zoom(z,x,y){Z=Math.min(ZMAX,Math.max(1,z));ZX=Math.min(0,Math.max(390-390*Z,x));const bas=HH-H*CH*Z;ZY=Math.min(Math.max(0,bas),Math.max(Math.min(bas,0)-MARGE,y));if(!dem)dem=requestAnimationFrame(()=>{dem=0;dessiner()})}
+function zoom(z,x,y){
+  Z=Math.min(ZMAX,Math.max(1,z));
+  const m=3*CW*Z*Math.min(1,(Z-1)/.25),bas=HH-H*CH*Z; // agrandi : 3 cases de marge tout autour du terrain
+  ZX=Math.min(m,Math.max(390-390*Z-m,x));ZY=Math.min(Math.max(0,bas)+m,Math.max(Math.min(bas,0)-MARGE-m,y));
+  if(!dem)dem=requestAnimationFrame(()=>{dem=0;dessiner()});
+}
 let dem=0;const doigts=new Map;let glisse=0,ech=1;
 const lieu=e=>{const r=$('tel').getBoundingClientRect();return[(e.clientX-r.left)/ech,(e.clientY-r.top)/ech]};
 const loin=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])||1;
@@ -107,14 +112,14 @@ function mode(m){if(P){P.mode=m;garder()}$('bPelle').setAttribute('aria-pressed'
 $('bPelle').onclick=()=>mode(0);$('bMine').onclick=()=>mode(1);
 
 // ----- erreur : l'écran se fend, tombe, et le jeu réapparaît
-let vitre=null,tv=0;
+let vitre=null;
 function briser(x,y){
   const o=document.createElement('canvas');o.width=toile.width;o.height=toile.height;const q=o.getContext('2d');q.drawImage($('fond'),0,0,o.width,o.height);q.drawImage(toile,0,0);
   // l'ovale et ses deux boutons font partie de la vitre
   q.scale(DP,DP);const h=HH-53;q.fillStyle='rgba(255,255,255,.9)';q.beginPath();q.roundRect(124,HH-86,142,66,33);q.fill();
-  [['#85c268',161,0],['#7db4dc',229,1]].forEach(([c,cx,m])=>{const on=P.mode===m;q.save();q.globalAlpha=on?1:.35;q.translate(cx,h);if(!on)q.scale(.86,.86);q.fillStyle=c;q.beginPath();q.arc(0,0,25,0,7);q.fill();q.translate(-16,-16);q.scale(32/24,32/24);
+  [['#85c268',161,0],[P.mode?'#5598c9':'#7db4dc',229,1]].forEach(([c,cx,m])=>{const on=P.mode===m;q.save();q.globalAlpha=on?1:.35;q.translate(cx,h);if(!on)q.scale(.86,.86);q.fillStyle=c;q.beginPath();q.arc(0,0,25,0,7);q.fill();q.translate(-16,-16);q.scale(32/24,32/24);
     for(const p of document.querySelectorAll(m?'#bMine path':'#bPelle path')){const t=new Path2D(p.getAttribute('d'));if(p.getAttribute('stroke')){q.strokeStyle='#fff';q.lineCap='round';q.lineWidth=+p.getAttribute('stroke-width');q.stroke(t)}else{q.fillStyle='#fff';q.fill(t)}}q.restore()});
-  vitre={o,...casse(x,y)};tv=performance.now();$('vitre').hidden=false;lancer();
+  vitre={o,...casse(x,y)};$('vitre').hidden=false;lancer();
 }
 function finVitre(){vitre=null;$('vitre').hidden=true;$('vitre').getContext('2d').clearRect(0,0,9999,9999)}
 
@@ -134,7 +139,7 @@ function va(e){
 function lancer(){if(!boucle)boucle=requestAnimationFrame(image)}
 function image(now){
   boucle=0;const t=calme?1:now/1000,s=Math.max(1,HH/844);
-  if(vitre&&boum($('vitre').getContext('2d'),vitre,(now-tv)/1000))finVitre();
+  if(vitre&&boum($('vitre').getContext('2d'),vitre,now))finVitre();
   cf.setTransform(DP*s,0,0,DP*s,DP*195*(1-s),0);
   try{
   if(ecran==='accueil')eau(t,0,0);

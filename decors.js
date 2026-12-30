@@ -101,8 +101,17 @@ function eclat(g,e,o){
   trace(g,e.q);g.closePath();g.lineWidth=2.6;g.strokeStyle='rgba(168,208,200,.42)';g.stroke();g.lineWidth=.8;g.strokeStyle='rgba(255,255,255,.8)';g.stroke();g.restore();
 }
 // verre : { o : copie de l'écran, L : éclats, E : fentes, x, y } ; renvoie vrai quand tout est tombé
-function boum(g,verre,t){
-  const CH0=1.95,FIN=3.15;if(t>=FIN||(calme&&t>1.2))return true;
+// Prépare l'image d'un éclat ; quelques-uns à chaque image, pour que la chute soit prête à temps
+function preparer(verre,n){
+  const D=Math.min(DP,2);
+  for(;n>0&&(verre.pret||0)<verre.L.length;n--){const e=verre.L[verre.pret=(verre.pret||0)],w=Math.min(e.b[2],440)-Math.max(e.b[0],-50),h=Math.min(e.b[3],HH+60)-Math.max(e.b[1],-60);verre.pret++;e.ox=Math.max(e.b[0],-50);e.oy=Math.max(e.b[1],-60);e.w=w;e.h=h;const o=document.createElement('canvas');o.width=Math.ceil(w*D)+4;o.height=Math.ceil(h*D)+4;const q=o.getContext('2d');q.scale(D,D);q.translate(1-e.ox,1-e.oy);eclat(q,e,verre.o);e.i=o;e.cx=e.ox+w/2;e.cy=e.oy+h/2;e.sw=o.width/D;e.sh=o.height/D}
+  return verre.pret>=verre.L.length;
+}
+function boum(g,verre,now){
+  // horloge propre à l'animation : si l'appareil ralentit, elle ralentit aussi au lieu de sauter la chute
+  const CH0=1.95,FIN=3.15;verre.t=(verre.t||0)+Math.min(.09,verre.d?(now-verre.d)/1000:0);verre.d=now;
+  if(!preparer(verre,3)&&verre.t>=CH0){verre.t=CH0-.001;preparer(verre,6)}
+  const t=verre.t;if(t>=FIN)return true;
   const f=calme?0:Math.max(0,t-CH0);g.setTransform(DP,0,0,DP,0,0);g.clearRect(0,0,390,HH);
   if(!verre.fele){const o=document.createElement('canvas');o.width=390*DP;o.height=HH*DP;const q=o.getContext('2d');q.scale(DP,DP);for(const e of verre.L)eclat(q,e,verre.o);verre.fele=o}
   if(!f){
@@ -113,10 +122,9 @@ function boum(g,verre,t){
     for(const e of verre.E){const u=Math.min(1,(t-e.t)/.09);if(u<=0)continue;const q=e.q.slice(0,Math.max(2,Math.ceil(e.q.length*u)));g.save();g.translate(.7,.9);trace(g,q);g.strokeStyle=`rgba(14,36,44,${e.o*.75})`;g.lineWidth=e.w+.5;g.stroke();g.restore();trace(g,q);g.strokeStyle=`rgba(255,255,255,${e.o})`;g.lineWidth=e.w;g.stroke()}
     return false;
   }
-  if(!verre.pret){for(const e of verre.L){const w=Math.min(e.b[2],440)-Math.max(e.b[0],-50),h=Math.min(e.b[3],HH+60)-Math.max(e.b[1],-60);e.ox=Math.max(e.b[0],-50);e.oy=Math.max(e.b[1],-60);e.w=w;e.h=h;const o=document.createElement('canvas');o.width=Math.ceil(w*DP)+4;o.height=Math.ceil(h*DP)+4;const q=o.getContext('2d');q.scale(DP,DP);q.translate(1-e.ox,1-e.oy);eclat(q,e,verre.o);e.i=o;e.cx=e.ox+w/2;e.cy=e.oy+h/2}verre.pret=1}
   g.fillStyle=`rgba(8,24,36,${.5*(1-lisse(.35,1.1,f))})`;g.fillRect(0,0,390,HH);
   for(const e of verre.L){const u=Math.max(0,f-e.d*.9);const y=1250*u*u,x=e.v*80*u;if(e.cy+y-e.h>HH+60)continue;
-    const an=e.l*9*u,c=Math.cos(an),dessine=(dx,dy)=>{g.setTransform(DP,0,0,DP,0,0);g.translate(e.cx+x+dx,e.cy+y+dy);g.rotate(e.s*2.6*u);g.scale(1,Math.max(.06,Math.abs(c)));g.drawImage(e.i,-e.w/2-1,-e.h/2-1,e.w+2,e.h+2)};
+    const an=e.l*9*u,c=Math.cos(an),dessine=(dx,dy)=>{g.setTransform(DP,0,0,DP,0,0);g.translate(e.cx+x+dx,e.cy+y+dy);g.rotate(e.s*2.6*u);g.scale(1,Math.max(.06,Math.abs(c)));g.drawImage(e.i,-e.w/2-1,-e.h/2-1,e.sw,e.sh)};
     dessine(0,0);const ec=Math.pow(Math.abs(Math.sin(an*1.7+e.s*4)),14)*Math.min(1,u*5);if(ec>.05){g.globalCompositeOperation='lighter';g.globalAlpha=ec*.6;dessine(0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
   }
   return false;
