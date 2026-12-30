@@ -1,17 +1,19 @@
 // Décors animés : accueil sous l'eau, passage vers la mer, mouette, vitre qui se fend.
 'use strict';
 const $=i=>document.getElementById(i);
-const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Les animations font partie du jeu : elles restent actives même si le téléphone réduit les siennes
+const calme=false;
 const alea=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)};
 let HH=844,DP=2; // hauteur de l'écran (pour 390 de large) et finesse du dessin
 // ----- images
 const im={},noms=['eau','rayon0','rayon1','mer-gris','mer-bleue','mine0','mine1','mine2','chaine','mouette'];
-const pret=Promise.all(noms.map(n=>new Promise(r=>{const i=new Image;i.onload=i.onerror=r;i.src=n+'.webp';im[n]=i})));
+const image1=(n,essai)=>new Promise(r=>{const i=new Image;im[n]=i;i.onload=()=>r();i.onerror=()=>essai<3?setTimeout(()=>image1(n,essai+1).then(r),400):r();i.src=n+'.webp'+(essai?'?'+essai:'')});
+const pret=Promise.all(noms.map(n=>image1(n,0)));
 let c=null; // toile sur laquelle dessinent les décors
 // x,y : centre de la mine à l'accueil ; t : largeur ; p : profondeur (la caméra recule)
 const mines=[{i:'mine2',x:222,y:150,t:62,p:3.4,a:.022,v:.55,f:2},{i:'mine2',x:58,y:235,t:78,p:2.8,a:.02,v:.62,f:4},{i:'mine1',x:312,y:262,t:126,p:1.9,a:.018,v:.5,f:1},{i:'mine0',x:132,y:440,t:262,p:1,a:.014,v:.42,f:0}];
-const chaines={};
-function chaine(w){const k=Math.round(w*2);if(chaines[k])return chaines[k];const o=document.createElement('canvas');o.width=k;o.height=2200;const q=o.getContext('2d');for(let y=0;y<2200;y+=k*2)q.drawImage(im.chaine,0,y,k,k*2);return chaines[k]=o}
+// chaîne dessinée maillon par maillon, de l'anneau de la mine jusqu'au bas de l'écran
+function chaine(x,y,w){if(!im.chaine.naturalWidth)return;for(let k=0;k<1000/(w*2);k++)c.drawImage(im.chaine,x,y+k*w*2,w,w*2+.3)}
 const src=[[70,.5],[205,.8],[345,.6]];
 const bulles=Array.from({length:70},(_,i)=>{const s=src[i%3];return{s:s[0],d:(i*.6180339)%1,r:.9+3.6*Math.pow((i*.7548)%1,3),v:.05+.035*((i*.37)%1),o:(i*1.7)%6.28,e:((i*.569)%1-.5)*26}});
 function bulle(x,y,r){
@@ -32,7 +34,7 @@ function eau(t,z,m){ // z : recul, m : montée de la caméra
     const s=n.p/(n.p+z*2.2),L=n.t*s,x=195+(n.x-195)*s,y=430+(n.y-430)*s+m*(.5+.5*s),h=L*im[n.i].height/im[n.i].width,w=L*.066;
     const an=n.a*Math.sin(t*n.v*1.6+n.f)+n.a*.4*Math.sin(t*n.v*2.7+n.f*2),P=y+h*3.2;
     c.save();c.translate(x,P);c.rotate(an);c.translate(0,y-P);
-    c.save();c.globalAlpha=n.p>2?.75:1;c.drawImage(chaine(n.t*.066),-w/2,h*.43,w,2200*w/Math.round(n.t*.132));c.restore();
+    c.save();c.globalAlpha=n.p>2?.75:1;chaine(-w/2,h*.43,w);c.restore();
     c.rotate(an*1.3);c.drawImage(im[n.i],-L/2,-h/2,L,h);c.restore();
   }
   b(true);

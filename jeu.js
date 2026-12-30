@@ -1,6 +1,6 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.0';
+const VERSION='1.1';
 const W=18,H=39,N=W*H,MINES=128,CW=390/W;
 let CH=844/H;
 
@@ -136,10 +136,12 @@ function image(now){
   boucle=0;const t=calme?1:now/1000,s=Math.max(1,HH/844);
   if(vitre&&boum($('vitre').getContext('2d'),vitre,(now-tv)/1000))finVitre();
   cf.setTransform(DP*s,0,0,DP*s,DP*195*(1-s),0);
+  try{
   if(ecran==='accueil')eau(t,0,0);
   else if(ecran==='passage'){const k=(now-t0)/DUREE;if(k>=1){va('partie');return image(now)}sortie(t,k)}
   else if(ecran==='victoire')mouette(t);
-  else{cf.drawImage(im['mer-gris'],0,0,390,844);if(!vitre)return} // pendant le jeu, rien ne tourne : la batterie est ménagée
+  }catch(e){console.warn(e);cf.restore()} // un décor en défaut ne doit jamais figer le jeu
+  if(!['accueil','passage','victoire'].includes(ecran)){cf.drawImage(im['mer-gris'],0,0,390,844);if(!vitre)return} // pendant le jeu, rien ne tourne : la batterie est ménagée
   lancer();
 }
 function victoire(){
