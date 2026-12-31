@@ -1,6 +1,6 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.5';
+const VERSION='1.6';
 // Deux formats, même proportion de mines (18 %)
 const FORMATS={rapide:{w:13,h:28,mines:66},longue:{w:18,h:39,mines:128}};
 let W,H,N,MINES,CW,K,autour; // K : taille d'une case par rapport à la partie longue
@@ -173,6 +173,19 @@ function demander(t){sur=t;$('sur').textContent=t?'Abandonner la partie en cours
 $('reprendre').onclick=()=>{const p=charger();if(p)commencer(p)};
 for(const k in FORMATS)$(k).onclick=()=>{if(charger()&&sur!==k)demander(k);else commencer(creer(k))};
 $('encore').onclick=()=>commencer(creer(dernier));
+
+// Vrai plein écran : une fois installé, Android ne laisse le jeu passer sous la caméra que si la page
+// le demande elle-même, au moment où on touche l'écran. Le premier appui suffit.
+const installe=['fullscreen','standalone'].some(m=>matchMedia(`(display-mode:${m})`).matches);
+let plein=false;
+if(installe&&document.documentElement.requestFullscreen){
+  document.addEventListener('click',()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},true);
+  document.addEventListener('fullscreenchange',()=>{
+    const avant=plein;plein=!!document.fullscreenElement;taille();setTimeout(taille,300);
+    // le geste « Retour » quitte d'abord le plein écran : on revient alors à l'accueil, comme d'habitude
+    if(avant&&!plein&&!document.hidden&&ecran!=='accueil'){if(history.state?.jeu===1)history.back();else va('accueil')}
+  });
+}
 
 // Sortie du jeu ou écran éteint : le temps s'arrête et la partie est enregistrée
 document.addEventListener('visibilitychange',()=>{if(document.hidden){garder();pause()}else{chrono();lancer()}});
