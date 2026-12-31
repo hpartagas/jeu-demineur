@@ -1,8 +1,8 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.3';
+const VERSION='1.4';
 const W=18,H=39,N=W*H,MINES=128,CW=390/W;
-let CH=844/H;
+let CH=844/H,HAUT=0; // HAUT : place laissée à la caméra du téléphone, au-dessus de la première ligne
 
 // ----- sauvegarde sur le téléphone
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem('demineur.'+k))??d}catch{return d}};
@@ -87,7 +87,7 @@ const ZMAX=3.5,MARGE=96; // la marge permet de remonter les dernières lignes au
 function zoom(z,x,y){
   Z=Math.min(ZMAX,Math.max(1,z));
   const m=3*CW*Z*Math.min(1,(Z-1)/.25),bas=HH-H*CH*Z; // agrandi : 3 cases de marge tout autour du terrain
-  ZX=Math.min(m,Math.max(390-390*Z-m,x));ZY=Math.min(Math.max(0,bas)+m,Math.max(Math.min(bas,0)-MARGE-m,y));
+  ZX=Math.min(m,Math.max(390-390*Z-m,x));ZY=Math.min(Math.max(HAUT,bas)+m,Math.max(Math.min(bas,HAUT)-MARGE-m,y));
   if(!dem)dem=requestAnimationFrame(()=>{dem=0;dessiner()});
 }
 let dem=0;const doigts=new Map;let glisse=0,ech=1;
@@ -158,7 +158,7 @@ function victoire(){
 // Le geste « Retour » du téléphone ramène à l'accueil
 const entrer=()=>{if(history.state?.jeu!==1)history.pushState({jeu:1},'')};
 addEventListener('popstate',()=>{if(ecran!=='accueil')va('accueil')});
-function commencer(p){P=p;nb=compter(P.mine);mode(P.mode);Z=1;ZX=0;ZY=0;zoom(1,0,0);garder();entrer();va('passage')}
+function commencer(p){P=p;nb=compter(P.mine);mode(P.mode);zoom(1,0,HAUT);garder();entrer();va('passage')}
 let sur=false;
 $('reprendre').onclick=()=>{const p=charger();if(p)commencer(p)};
 $('nouvelle').onclick=()=>{if(charger()&&!sur){sur=true;$('nouvelle').textContent='Abandonner la partie en cours ?';return}commencer(creer())};
@@ -170,10 +170,10 @@ addEventListener('pagehide',()=>{garder();pause()});addEventListener('pageshow',
 setInterval(()=>{if(depuis)garder()},5000);
 
 function taille(){
-  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);CH=Math.min(24.5,Math.max(20,HH/H));DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
+  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);HAUT=$('encoche').offsetHeight/ech;CH=Math.min(24.5,Math.max(20,(HH-HAUT)/H));DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
   const s=$('tel').style;s.height=HH+'px';s.transform=`scale(${ech}) translateX(-50%)`;
   for(const k of['fond','terrain','vitre']){$(k).width=Math.round(390*DP);$(k).height=Math.round(HH*DP)}
-  if(vitre)finVitre();zoom(Z,ZX,ZY);dessiner();lancer();
+  if(vitre)finVitre();zoom(Z,ZX,Z===1?HAUT:ZY);dessiner();lancer();
 }
 addEventListener('resize',taille);
 $('version').textContent='version '+VERSION;
