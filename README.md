@@ -1,6 +1,6 @@
 # Jeu - démineur
 
-Démineur silencieux, sans publicité, jouable sans connexion. 18 × 39 cases, 128 mines.
+Démineur silencieux, sans publicité, jouable sans connexion. Partie longue : 18 × 39 cases, 128 mines. Partie rapide : 13 × 28 cases, 66 mines.
 
 - `index.html` : écrans et mise en forme
 - `jeu.js` : règles, zoom, sauvegarde, chronomètre

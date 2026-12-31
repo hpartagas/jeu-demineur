@@ -1,21 +1,29 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.4';
-const W=18,H=39,N=W*H,MINES=128,CW=390/W;
-let CH=844/H,HAUT=0; // HAUT : place laissée à la caméra du téléphone, au-dessus de la première ligne
+const VERSION='1.5';
+// Deux formats, même proportion de mines (18 %)
+const FORMATS={rapide:{w:13,h:28,mines:66},longue:{w:18,h:39,mines:128}};
+let W,H,N,MINES,CW,K,autour; // K : taille d'une case par rapport à la partie longue
+let CH=21,HAUT=0; // HAUT : place laissée à la caméra du téléphone, au-dessus de la première ligne
 
 // ----- sauvegarde sur le téléphone
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem('demineur.'+k))??d}catch{return d}};
 const ecrire=(k,v)=>{try{v===null?localStorage.removeItem('demineur.'+k):localStorage.setItem('demineur.'+k,JSON.stringify(v))}catch{}};
 
 // ----- partie : mines, cases ouvertes, mines placées par le joueur
-let P=null; // {mine:[0|1], ouvert:[0|1], place:[0|1], ms, mode}
+let P=null; // {type, mine:[0|1], ouvert:[0|1], place:[0|1], ms, mode}
 let nb=[];  // nombre de mines autour de chaque case
-const autour=Array.from({length:N},(_,i)=>{const x=i%W,y=i/W|0,o=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((a||b)&&x+a>=0&&x+a<W&&y+b>=0&&y+b<H)o.push((y+b)*W+x+a);return o});
+function format(t){
+  const f=FORMATS[t];W=f.w;H=f.h;N=W*H;MINES=f.mines;CW=390/W;K=CW/(390/18);
+  autour=Array.from({length:N},(_,i)=>{const x=i%W,y=i/W|0,o=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((a||b)&&x+a>=0&&x+a<W&&y+b>=0&&y+b<H)o.push((y+b)*W+x+a);return o});
+  hauteur();
+}
+const hauteur=()=>{CH=Math.min(24.5*K,Math.max(20*K,(HH-HAUT)/H))};
 const compter=m=>autour.map(v=>v.reduce((t,j)=>t+m[j],0));
 
 // Tirage au hasard jusqu'à trouver une seule zone de 16 à 20 cases, qui ne soit pas un simple rectangle
-function creer(){
+function creer(type){
+  format(type);
   let secours=null;
   for(let essai=0;essai<3000;essai++){
     const m=new Array(N).fill(0);for(let k=0;k<MINES;){const i=Math.random()*N|0;if(!m[i]){m[i]=1;k++}}
@@ -25,14 +33,14 @@ function creer(){
       const z=new Set([i]),pile=[i];while(pile.length){const q=pile.pop();vu.add(q);if(!n[q])for(const j of autour[q])if(!z.has(j)){z.add(j);pile.push(j)}}
       if(z.size<16||z.size>20)continue;
       const X=[...z].map(q=>q%W),Y=[...z].map(q=>q/W|0),h=Math.min(...Y),b=Math.max(...Y);
-      if(h<4||b>33){secours=secours||[m,z];continue}
+      if(h<3||b>H-5){secours=secours||[m,z];continue}
       if((Math.max(...X)-Math.min(...X)+1)*(b-h+1)>z.size)zones.push(z);else secours=[m,z];
     }
-    if(zones.length)return partie(m,zones[Math.random()*zones.length|0]);
+    if(zones.length)return partie(type,m,zones[Math.random()*zones.length|0]);
   }
-  return partie(...secours);
+  return secours?partie(type,...secours):creer(type);
 }
-const partie=(mine,z)=>({mine,ouvert:mine.map((_,i)=>z.has(i)?1:0),place:new Array(N).fill(0),ms:0,mode:1});
+const partie=(type,mine,z)=>({type,mine,ouvert:mine.map((_,i)=>z.has(i)?1:0),place:new Array(N).fill(0),ms:0,mode:1});
 
 function ouvrir(i){const pile=[i];while(pile.length){const q=pile.pop();if(P.ouvert[q]||P.place[q]||P.mine[q])continue;P.ouvert[q]=1;if(!nb[q])pile.push(...autour[q])}}
 const gagne=()=>P.ouvert.every((o,i)=>o||P.mine[i]);
@@ -58,8 +66,8 @@ function jouer(i){
 let depuis=0;
 const chrono=()=>{if(!depuis&&P&&ecran==='partie'&&!document.hidden)depuis=performance.now()};
 const pause=()=>{if(depuis){P.ms+=performance.now()-depuis;depuis=0}};
-function garder(){if(!P||ecran==='victoire'||ecran==='fini')return;if(depuis){pause();chrono()}ecrire('partie',{m:P.mine.join(''),o:P.ouvert.join(''),p:P.place.join(''),ms:Math.round(P.ms),mode:P.mode})}
-function charger(){const s=lire('partie',null),t=q=>typeof q==='string'&&q.length===N?[...q].map(Number):null;if(!s||!t(s.m)||!t(s.o)||!t(s.p))return null;return{mine:t(s.m),ouvert:t(s.o),place:t(s.p),ms:+s.ms||0,mode:s.mode?1:0}}
+function garder(){if(!P||ecran==='victoire'||ecran==='fini')return;if(depuis){pause();chrono()}ecrire('partie',{t:P.type,m:P.mine.join(''),o:P.ouvert.join(''),p:P.place.join(''),ms:Math.round(P.ms),mode:P.mode})}
+function charger(){const s=lire('partie',null);if(!s)return null;const type=FORMATS[s.t]?s.t:'longue',n=FORMATS[type].w*FORMATS[type].h,t=q=>typeof q==='string'&&q.length===n?[...q].map(Number):null;if(!t(s.m)||!t(s.o)||!t(s.p))return null;return{type,mine:t(s.m),ouvert:t(s.o),place:t(s.p),ms:+s.ms||0,mode:s.mode?1:0}}
 const heure=ms=>{const s=Math.round(ms/1000),h=s/3600|0,m=(s/60|0)%60,r=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${r}`:`${m}:${r}`};
 
 // ----- dessin du terrain
@@ -69,14 +77,14 @@ function dessiner(){
   g.setTransform(DP,0,0,DP,0,0);g.clearRect(0,0,390,HH);if(!P)return;
   g.setTransform(DP*Z,0,0,DP*Z,DP*ZX,DP*ZY);
   const x0=Math.max(0,Math.floor(-ZX/Z/CW)),x1=Math.min(W-1,Math.floor((390-ZX)/Z/CW)),y0=Math.max(0,Math.floor(-ZY/Z/CH)),y1=Math.min(H-1,Math.floor((HH-ZY)/Z/CH));
-  g.font='15px Roboto,system-ui,sans-serif';g.textAlign='center';g.textBaseline='alphabetic';
+  g.font=15*K+'px Roboto,system-ui,sans-serif';g.textAlign='center';g.textBaseline='alphabetic';
   g.fillStyle='#fcf9ef';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(P.ouvert[y*W+x])g.fillRect(x*CW,y*CH,CW+.35,CH+.35);
-  g.fillStyle='#000';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x;if(P.ouvert[i]&&nb[i])g.fillText(nb[i],(x+.5)*CW,(y+.5)*CH+5.2)}
+  g.fillStyle='#000';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x;if(P.ouvert[i]&&nb[i])g.fillText(nb[i],(x+.5)*CW,(y+.5)*CH+5.2*K)}
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(P.place[y*W+x])mine(x,y);
 }
 function mine(x,y){
   g.fillStyle='#8cc0e2';g.fillRect(x*CW+.4,y*CH+.4,CW-.8,CH-.8);
-  g.save();g.translate((x+.5)*CW,(y+.5)*CH);
+  g.save();g.translate((x+.5)*CW,(y+.5)*CH);g.scale(K,K);
   g.strokeStyle='#1b2024';g.lineWidth=1.5;g.lineCap='round';g.beginPath();for(let k=0;k<4;k++){const a=k*Math.PI/4,c=Math.cos(a)*7,s=Math.sin(a)*7;g.moveTo(-c,-s);g.lineTo(c,s)}g.stroke();
   const d=g.createRadialGradient(-1.2,-2.4,0,-1.2,-2.4,7.5);d.addColorStop(0,'#aab4bb');d.addColorStop(.28,'#59636b');d.addColorStop(.7,'#23292e');d.addColorStop(1,'#101315');g.fillStyle=d;g.beginPath();g.arc(0,0,5,0,7);g.fill();
   g.rotate(-.42);g.fillStyle='rgba(255,255,255,.75)';g.beginPath();g.ellipse(-.3,-3,1.6,.9,0,0,7);g.fill();g.restore();
@@ -132,7 +140,7 @@ function va(e){
   ecran=e;t0=performance.now();if(vitre&&e!=='partie')finVitre();doigts.clear();
   $('menu').classList.toggle('off',e!=='accueil');$('panneau').hidden=e!=='victoire';
   for(const k of['terrain','ovale'])$(k).classList.toggle('off',e!=='partie');
-  if(e==='accueil'){$('reprendre').hidden=!charger();sur=false;$('nouvelle').textContent='Nouvelle partie'}
+  if(e==='accueil'){$('reprendre').hidden=!charger();demander(null)}
   if(e==='partie'){dessiner();chrono()}
   lancer();
 }
@@ -150,7 +158,7 @@ function image(now){
   lancer();
 }
 function victoire(){
-  pause();const ms=P.ms,avant=lire('temps',[]).filter(v=>v>0).slice(0,7);ecrire('temps',[Math.round(ms),...avant]);ecrire('partie',null);
+  pause();const cle=P.type==='rapide'?'temps.rapide':'temps',ms=P.ms,avant=lire(cle,[]).filter(v=>v>0).slice(0,7);ecrire(cle,[Math.round(ms),...avant]);ecrire('partie',null);
   P.mine.forEach((m,i)=>P.place[i]=m);dessiner();ecran='fini';$('ovale').classList.add('off');
   const l=[ms,...avant],max=Math.max(...l);$('duree').textContent=heure(ms);$('temps').innerHTML=l.map(v=>`<div class="l"><i style="width:${Math.max(3,v/max*100)}%"></i><span>${heure(v)}</span></div>`).join('');
   setTimeout(()=>{if(ecran==='fini'){P=null;va('victoire')}},1200); // le temps de voir le terrain terminé
@@ -158,11 +166,13 @@ function victoire(){
 // Le geste « Retour » du téléphone ramène à l'accueil
 const entrer=()=>{if(history.state?.jeu!==1)history.pushState({jeu:1},'')};
 addEventListener('popstate',()=>{if(ecran!=='accueil')va('accueil')});
-function commencer(p){P=p;nb=compter(P.mine);mode(P.mode);zoom(1,0,HAUT);garder();entrer();va('passage')}
-let sur=false;
+function commencer(p){format(p.type);P=p;dernier=p.type;nb=compter(P.mine);mode(P.mode);zoom(1,0,HAUT);garder();entrer();va('passage')}
+// Une partie est en cours : il faut toucher deux fois le même rond pour l'abandonner
+let sur=null,dernier='longue';
+function demander(t){sur=t;$('sur').textContent=t?'Abandonner la partie en cours ? Touche encore pour confirmer.':'';for(const k in FORMATS)$(k).classList.toggle('pale',!!t&&t!==k)}
 $('reprendre').onclick=()=>{const p=charger();if(p)commencer(p)};
-$('nouvelle').onclick=()=>{if(charger()&&!sur){sur=true;$('nouvelle').textContent='Abandonner la partie en cours ?';return}commencer(creer())};
-$('encore').onclick=()=>commencer(creer());
+for(const k in FORMATS)$(k).onclick=()=>{if(charger()&&sur!==k)demander(k);else commencer(creer(k))};
+$('encore').onclick=()=>commencer(creer(dernier));
 
 // Sortie du jeu ou écran éteint : le temps s'arrête et la partie est enregistrée
 document.addEventListener('visibilitychange',()=>{if(document.hidden){garder();pause()}else{chrono();lancer()}});
@@ -170,13 +180,14 @@ addEventListener('pagehide',()=>{garder();pause()});addEventListener('pageshow',
 setInterval(()=>{if(depuis)garder()},5000);
 
 function taille(){
-  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);HAUT=$('encoche').offsetHeight/ech;CH=Math.min(24.5,Math.max(20,(HH-HAUT)/H));DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
+  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);HAUT=$('encoche').offsetHeight/ech;hauteur();DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
   const s=$('tel').style;s.height=HH+'px';s.transform=`scale(${ech}) translateX(-50%)`;
   for(const k of['fond','terrain','vitre']){$(k).width=Math.round(390*DP);$(k).height=Math.round(HH*DP)}
   if(vitre)finVitre();zoom(Z,ZX,Z===1?HAUT:ZY);dessiner();lancer();
 }
 addEventListener('resize',taille);
 $('version').textContent='version '+VERSION;
+format('longue');
 pret.then(()=>{taille();va('accueil')});
 try{navigator.storage?.persist?.()}catch{}
 
