@@ -1,6 +1,6 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.7';
+const VERSION='1.8';
 // Deux formats, même proportion de mines (18 %)
 const FORMATS={rapide:{w:11,h:22,mines:44},longue:{w:15,h:32,mines:87}};
 // tailles possibles d'une partie enregistrée, y compris celles d'avant la version 1.7
@@ -20,7 +20,8 @@ function format(t,n){
   autour=Array.from({length:N},(_,i)=>{const x=i%W,y=i/W|0,o=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((a||b)&&x+a>=0&&x+a<W&&y+b>=0&&y+b<H)o.push((y+b)*W+x+a);return o});
   hauteur();
 }
-const hauteur=()=>{CH=Math.min(24.5*K,Math.max(18.5*K,(HH-HAUT)/H))};
+const Z0=.92; // taille de départ du terrain : laisse un espace de chaque côté
+const hauteur=()=>{CH=Math.min(24.5*K,Math.max(18.5*K,(HH-HAUT)/H/Z0))};
 const compter=m=>autour.map(v=>v.reduce((t,j)=>t+m[j],0));
 
 // Tirage au hasard jusqu'à trouver une seule zone de 16 à 20 cases, qui ne soit pas un simple rectangle
@@ -74,7 +75,7 @@ const heure=ms=>{const s=Math.round(ms/1000),h=s/3600|0,m=(s/60|0)%60,r=String(s
 
 // ----- dessin du terrain
 const toile=$('terrain'),g=toile.getContext('2d');
-let Z=1,ZX=0,ZY=0;
+let Z=Z0,ZX=0,ZY=0;
 function dessiner(){
   g.setTransform(DP,0,0,DP,0,0);g.clearRect(0,0,390,HH);if(!P)return;
   g.setTransform(DP*Z,0,0,DP*Z,DP*ZX,DP*ZY);
@@ -95,9 +96,9 @@ function mine(x,y){
 // ----- doigts : toucher, déplacer, zoomer à deux doigts (molette sur PC)
 const ZMAX=3.5,MARGE=96; // la marge permet de remonter les dernières lignes au-dessus de l'ovale
 function zoom(z,x,y){
-  Z=Math.min(ZMAX,Math.max(1,z));
-  const m=3*CW*Z*Math.min(1,(Z-1)/.25),bas=HH-H*CH*Z; // agrandi : 3 cases de marge tout autour du terrain
-  ZX=Math.min(m,Math.max(390-390*Z-m,x));ZY=Math.min(Math.max(HAUT,bas)+m,Math.max(Math.min(bas,HAUT)-MARGE-m,y));
+  Z=Math.min(ZMAX,Math.max(Z0,z));
+  const m=3*CW*Z*Math.min(1,(Z-Z0)/.25),bas=HH-H*CH*Z; // agrandi : 3 cases de marge tout autour du terrain
+  const l=390-390*Z,c0=Math.max(0,l)/2;ZX=Math.min(c0+m,Math.max((l<0?l:c0)-m,x));ZY=Math.min(Math.max(HAUT,bas)+m,Math.max(Math.min(bas,HAUT)-MARGE-m,y));
   if(!dem)dem=requestAnimationFrame(()=>{dem=0;dessiner()});
 }
 let dem=0;const doigts=new Map;let glisse=0,ech=1;
@@ -106,7 +107,7 @@ const loin=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])||1;
 toile.onpointerdown=e=>{if(e.button)return;if(!doigts.size)glisse=0;const p=lieu(e);doigts.set(e.pointerId,{p,d:p});if(doigts.size>1)glisse=99;try{toile.setPointerCapture(e.pointerId)}catch{}};
 toile.onpointermove=e=>{
   const u=doigts.get(e.pointerId);if(!u||vitre)return;const a=u.p,b=lieu(e);
-  if(doigts.size===2){const o=[...doigts].find(q=>q[0]!==e.pointerId)[1].p,k=Math.min(ZMAX,Math.max(1,Z*loin(b,o)/loin(a,o)))/Z,m=[(a[0]+o[0])/2,(a[1]+o[1])/2],n=[(b[0]+o[0])/2,(b[1]+o[1])/2];zoom(Z*k,n[0]-(m[0]-ZX)*k,n[1]-(m[1]-ZY)*k)}
+  if(doigts.size===2){const o=[...doigts].find(q=>q[0]!==e.pointerId)[1].p,k=Math.min(ZMAX,Math.max(Z0,Z*loin(b,o)/loin(a,o)))/Z,m=[(a[0]+o[0])/2,(a[1]+o[1])/2],n=[(b[0]+o[0])/2,(b[1]+o[1])/2];zoom(Z*k,n[0]-(m[0]-ZX)*k,n[1]-(m[1]-ZY)*k)}
   else if(doigts.size===1){if(glisse<10){glisse=Math.max(glisse,loin(b,u.d));if(glisse<10)return}zoom(Z,ZX+b[0]-a[0],ZY+b[1]-a[1])}
   u.p=b;
 };
@@ -117,7 +118,7 @@ toile.onpointerup=toile.onpointercancel=e=>{
   const r=jouer(y*W+x);dessiner();
   if(r==='erreur')briser(...u.d);else if(r==='gagne')victoire();
 };
-toile.addEventListener('wheel',e=>{e.preventDefault();if(vitre)return;const p=lieu(e),k=Math.min(ZMAX,Math.max(1,Z*Math.exp(-e.deltaY*.0015)))/Z;zoom(Z*k,p[0]-(p[0]-ZX)*k,p[1]-(p[1]-ZY)*k)},{passive:false});
+toile.addEventListener('wheel',e=>{e.preventDefault();if(vitre)return;const p=lieu(e),k=Math.min(ZMAX,Math.max(Z0,Z*Math.exp(-e.deltaY*.0015)))/Z;zoom(Z*k,p[0]-(p[0]-ZX)*k,p[1]-(p[1]-ZY)*k)},{passive:false});
 function mode(m){if(P){P.mode=m;garder()}$('bPelle').setAttribute('aria-pressed',m===0);$('bMine').setAttribute('aria-pressed',m===1)}
 $('bPelle').onclick=()=>mode(0);$('bMine').onclick=()=>mode(1);
 
@@ -171,7 +172,7 @@ function victoire(){
 // Le geste « Retour » du téléphone ramène à l'accueil
 const entrer=()=>{if(history.state?.jeu!==1)history.pushState({jeu:1},'')};
 addEventListener('popstate',()=>{if(ecran!=='accueil')va('accueil')});
-function commencer(p){format(p.type,p.mine.length);P=p;dernier=p.type;nb=compter(P.mine);mode(P.mode);zoom(1,0,HAUT);garder();entrer();va('passage')}
+function commencer(p){format(p.type,p.mine.length);P=p;dernier=p.type;nb=compter(P.mine);mode(P.mode);zoom(Z0,0,HAUT);garder();entrer();va('passage')}
 // Une partie est en cours : il faut toucher deux fois le même rond pour l'abandonner
 let sur=null,dernier='longue';
 function demander(t){sur=t;$('sur').textContent=t?'Abandonner la partie en cours ? Touche encore pour confirmer.':'';for(const k in FORMATS)$(k).classList.toggle('pale',!!t&&t!==k)}
@@ -198,10 +199,10 @@ addEventListener('pagehide',()=>{garder();pause()});addEventListener('pageshow',
 setInterval(()=>{if(depuis)garder()},5000);
 
 function taille(){
-  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);HAUT=$('encoche').offsetHeight/ech;hauteur();DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
+  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);HAUT=$('encoche').offsetHeight/ech+12;hauteur();DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
   const s=$('tel').style;s.height=HH+'px';s.transform=`scale(${ech}) translateX(-50%)`;
   for(const k of['fond','terrain','vitre']){$(k).width=Math.round(390*DP);$(k).height=Math.round(HH*DP)}
-  if(vitre)finVitre();zoom(Z,ZX,Z===1?HAUT:ZY);dessiner();lancer();
+  if(vitre)finVitre();zoom(Z,ZX,Z===Z0?HAUT:ZY);dessiner();lancer();
 }
 addEventListener('resize',taille);
 $('version').textContent='version '+VERSION;
