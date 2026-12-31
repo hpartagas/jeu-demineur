@@ -1,8 +1,8 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.8';
-// Deux formats, même proportion de mines (18 %)
-const FORMATS={rapide:{w:11,h:22,mines:44},longue:{w:15,h:32,mines:87}};
+const VERSION='1.9';
+// Deux formats, même proportion de mines (15 %)
+const FORMATS={rapide:{w:11,h:22,mines:37},longue:{w:15,h:32,mines:74}};
 // tailles possibles d'une partie enregistrée, y compris celles d'avant la version 1.7
 const TAILLES={242:[11,22],480:[15,32],364:[13,28],702:[18,39]};
 let W,H,N,MINES,CW,K,autour; // K : taille d'une case par rapport à la partie longue
