@@ -1,6 +1,6 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.2';
+const VERSION='1.3';
 const W=18,H=39,N=W*H,MINES=128,CW=390/W;
 let CH=844/H;
 
