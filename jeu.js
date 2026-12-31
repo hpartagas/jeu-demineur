@@ -1,8 +1,10 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.6';
+const VERSION='1.7';
 // Deux formats, même proportion de mines (18 %)
-const FORMATS={rapide:{w:13,h:28,mines:66},longue:{w:18,h:39,mines:128}};
+const FORMATS={rapide:{w:11,h:22,mines:44},longue:{w:15,h:32,mines:87}};
+// tailles possibles d'une partie enregistrée, y compris celles d'avant la version 1.7
+const TAILLES={242:[11,22],480:[15,32],364:[13,28],702:[18,39]};
 let W,H,N,MINES,CW,K,autour; // K : taille d'une case par rapport à la partie longue
 let CH=21,HAUT=0; // HAUT : place laissée à la caméra du téléphone, au-dessus de la première ligne
 
@@ -13,12 +15,12 @@ const ecrire=(k,v)=>{try{v===null?localStorage.removeItem('demineur.'+k):localSt
 // ----- partie : mines, cases ouvertes, mines placées par le joueur
 let P=null; // {type, mine:[0|1], ouvert:[0|1], place:[0|1], ms, mode}
 let nb=[];  // nombre de mines autour de chaque case
-function format(t){
-  const f=FORMATS[t];W=f.w;H=f.h;N=W*H;MINES=f.mines;CW=390/W;K=CW/(390/18);
+function format(t,n){
+  const f=FORMATS[t];[W,H]=n?TAILLES[n]:[f.w,f.h];N=W*H;MINES=f.mines;CW=390/W;K=CW/(390/18);
   autour=Array.from({length:N},(_,i)=>{const x=i%W,y=i/W|0,o=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((a||b)&&x+a>=0&&x+a<W&&y+b>=0&&y+b<H)o.push((y+b)*W+x+a);return o});
   hauteur();
 }
-const hauteur=()=>{CH=Math.min(24.5*K,Math.max(20*K,(HH-HAUT)/H))};
+const hauteur=()=>{CH=Math.min(24.5*K,Math.max(18.5*K,(HH-HAUT)/H))};
 const compter=m=>autour.map(v=>v.reduce((t,j)=>t+m[j],0));
 
 // Tirage au hasard jusqu'à trouver une seule zone de 16 à 20 cases, qui ne soit pas un simple rectangle
@@ -67,7 +69,7 @@ let depuis=0;
 const chrono=()=>{if(!depuis&&P&&ecran==='partie'&&!document.hidden)depuis=performance.now()};
 const pause=()=>{if(depuis){P.ms+=performance.now()-depuis;depuis=0}};
 function garder(){if(!P||ecran==='victoire'||ecran==='fini')return;if(depuis){pause();chrono()}ecrire('partie',{t:P.type,m:P.mine.join(''),o:P.ouvert.join(''),p:P.place.join(''),ms:Math.round(P.ms),mode:P.mode})}
-function charger(){const s=lire('partie',null);if(!s)return null;const type=FORMATS[s.t]?s.t:'longue',n=FORMATS[type].w*FORMATS[type].h,t=q=>typeof q==='string'&&q.length===n?[...q].map(Number):null;if(!t(s.m)||!t(s.o)||!t(s.p))return null;return{type,mine:t(s.m),ouvert:t(s.o),place:t(s.p),ms:+s.ms||0,mode:s.mode?1:0}}
+function charger(){const s=lire('partie',null);if(!s)return null;const type=FORMATS[s.t]?s.t:'longue',n=String(s.m).length,t=q=>typeof q==='string'&&q.length===n?[...q].map(Number):null;if(!TAILLES[n]||!t(s.m)||!t(s.o)||!t(s.p))return null;return{type,mine:t(s.m),ouvert:t(s.o),place:t(s.p),ms:+s.ms||0,mode:s.mode?1:0}}
 const heure=ms=>{const s=Math.round(ms/1000),h=s/3600|0,m=(s/60|0)%60,r=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${r}`:`${m}:${r}`};
 
 // ----- dessin du terrain
@@ -132,12 +134,14 @@ function briser(x,y){
 function finVitre(){vitre=null;$('vitre').hidden=true;$('vitre').getContext('2d').clearRect(0,0,9999,9999)}
 
 // ----- écrans
+// couleur de la barre de l'heure, prise en haut de chaque décor pour s'y fondre
+const HAUTS={accueil:'#37bfe7',passage:'#94afbf',partie:'#94afbf',fini:'#94afbf',victoire:'#7dafe5'};
 let ecran='accueil',t0=0,boucle=0;const DUREE=calme?10:3600;
 const cf=$('fond').getContext('2d');c=cf;
 function va(e){
   if(ecran==='partie'&&e!=='partie'){garder();pause()}
   if(ecran==='fini')P=null;
-  ecran=e;t0=performance.now();if(vitre&&e!=='partie')finVitre();doigts.clear();
+  ecran=e;t0=performance.now();document.querySelector('meta[name=theme-color]').content=HAUTS[e];if(vitre&&e!=='partie')finVitre();doigts.clear();
   $('menu').classList.toggle('off',e!=='accueil');$('panneau').hidden=e!=='victoire';
   for(const k of['terrain','ovale'])$(k).classList.toggle('off',e!=='partie');
   if(e==='accueil'){$('reprendre').hidden=!charger();demander(null)}
@@ -158,7 +162,8 @@ function image(now){
   lancer();
 }
 function victoire(){
-  pause();const cle=P.type==='rapide'?'temps.rapide':'temps',ms=P.ms,avant=lire(cle,[]).filter(v=>v>0).slice(0,7);ecrire(cle,[Math.round(ms),...avant]);ecrire('partie',null);
+  pause();const cle='temps.'+N, // on ne compare que des parties de même taille
+    ms=P.ms,avant=lire(cle,[]).filter(v=>v>0).slice(0,7);ecrire(cle,[Math.round(ms),...avant]);ecrire('partie',null);
   P.mine.forEach((m,i)=>P.place[i]=m);dessiner();ecran='fini';$('ovale').classList.add('off');
   const l=[ms,...avant],max=Math.max(...l);$('duree').textContent=heure(ms);$('temps').innerHTML=l.map(v=>`<div class="l"><i style="width:${Math.max(3,v/max*100)}%"></i><span>${heure(v)}</span></div>`).join('');
   setTimeout(()=>{if(ecran==='fini'){P=null;va('victoire')}},1200); // le temps de voir le terrain terminé
@@ -166,7 +171,7 @@ function victoire(){
 // Le geste « Retour » du téléphone ramène à l'accueil
 const entrer=()=>{if(history.state?.jeu!==1)history.pushState({jeu:1},'')};
 addEventListener('popstate',()=>{if(ecran!=='accueil')va('accueil')});
-function commencer(p){format(p.type);P=p;dernier=p.type;nb=compter(P.mine);mode(P.mode);zoom(1,0,HAUT);garder();entrer();va('passage')}
+function commencer(p){format(p.type,p.mine.length);P=p;dernier=p.type;nb=compter(P.mine);mode(P.mode);zoom(1,0,HAUT);garder();entrer();va('passage')}
 // Une partie est en cours : il faut toucher deux fois le même rond pour l'abandonner
 let sur=null,dernier='longue';
 function demander(t){sur=t;$('sur').textContent=t?'Abandonner la partie en cours ? Touche encore pour confirmer.':'';for(const k in FORMATS)$(k).classList.toggle('pale',!!t&&t!==k)}
@@ -174,9 +179,9 @@ $('reprendre').onclick=()=>{const p=charger();if(p)commencer(p)};
 for(const k in FORMATS)$(k).onclick=()=>{if(charger()&&sur!==k)demander(k);else commencer(creer(k))};
 $('encore').onclick=()=>commencer(creer(dernier));
 
-// Vrai plein écran : une fois installé, Android ne laisse le jeu passer sous la caméra que si la page
-// le demande elle-même, au moment où on touche l'écran. Le premier appui suffit.
-const installe=['fullscreen','standalone'].some(m=>matchMedia(`(display-mode:${m})`).matches);
+// Installations d'avant la version 1.7 (affichage « fullscreen ») : la page demande elle-même le plein écran.
+// Les nouvelles gardent l'heure et les boutons du téléphone : rien à demander, donc aucun message de Chrome.
+const installe=matchMedia('(display-mode:fullscreen)').matches;
 let plein=false;
 if(installe&&document.documentElement.requestFullscreen){
   document.addEventListener('click',()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},true);
