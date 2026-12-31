@@ -14,9 +14,12 @@ Ne rien publier si un essai échoue.
 ## Partie
 - Rapide : 11 × 22 cases, 37 mines ; longue : 15 × 32 cases, 74 mines
 - Départ : une seule zone ouverte de 16 à 20 cases, différente à chaque partie
-- Espace visible à gauche, à droite et en haut de la grille, même sans zoom ; jusqu'à 3 cases de marge en zoomant
+- Une case entière d'espace à gauche, à droite et en haut de la grille, même sans zoom et après avoir fait glisser ; 3 cases en zoomant
+- Sans zoom, toute la grille est visible au-dessus de l'ovale
+- Trait noir fin autour de la grille
+- Toute partie se termine par le raisonnement, sans jamais deviner
 - Zoom à deux doigts, déplacement à un doigt
-- Cases ouvertes blanc ivoire, chiffres noirs sans gras, aucun contour
+- Cases ouvertes blanc ivoire, chiffres noirs sans gras, aucun contour autour des cases
 - Cases cachées : la mer et le ciel, sans quadrillage
 - Mines posées : mine noire avec reflet sur carré bleu
 - Départ sur le bouton bleu ; bouton bleu un peu plus foncé quand il est actif ; aucun cercle autour des boutons

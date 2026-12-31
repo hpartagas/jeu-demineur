@@ -1,12 +1,13 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='1.9';
+const VERSION='2.0';
 // Deux formats, même proportion de mines (15 %)
 const FORMATS={rapide:{w:11,h:22,mines:37},longue:{w:15,h:32,mines:74}};
 // tailles possibles d'une partie enregistrée, y compris celles d'avant la version 1.7
 const TAILLES={242:[11,22],480:[15,32],364:[13,28],702:[18,39]};
 let W,H,N,MINES,CW,K,autour; // K : taille d'une case par rapport à la partie longue
-let CH=21,HAUT=0; // HAUT : place laissée à la caméra du téléphone, au-dessus de la première ligne
+let CH=21,HAUT=0,ech=1; // HAUT : espace au-dessus de la première ligne
+const OVALE=86; // hauteur occupée en bas par l’ovale des deux boutons
 
 // ----- sauvegarde sur le téléphone
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem('demineur.'+k))??d}catch{return d}};
@@ -20,15 +21,47 @@ function format(t,n){
   autour=Array.from({length:N},(_,i)=>{const x=i%W,y=i/W|0,o=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((a||b)&&x+a>=0&&x+a<W&&y+b>=0&&y+b<H)o.push((y+b)*W+x+a);return o});
   hauteur();
 }
-const Z0=.92; // taille de départ du terrain : laisse un espace de chaque côté
-const hauteur=()=>{CH=Math.min(24.5*K,Math.max(18.5*K,(HH-HAUT)/H/Z0))};
+// Taille de départ : une case entière d'espace à gauche, à droite et en haut, et tout le terrain visible au-dessus de l'ovale
+let Z0=.9;
+const hauteur=()=>{
+  Z0=W/(W+2);const e=$('encoche').offsetHeight/ech,bas=HH-OVALE;
+  CH=Math.min(24.5*K,Math.max(16*K,(bas-e)/(H+1.5)/Z0));HAUT=e+Math.max(CH*Z0,(bas-e-H*CH*Z0)/2);
+};
 const compter=m=>autour.map(v=>v.reduce((t,j)=>t+m[j],0));
+
+// Une partie est gardée seulement si elle se termine par le raisonnement, sans jamais deviner, depuis la zone de départ.
+// Deux raisonnements suffisent : regarder un chiffre seul, ou comparer deux chiffres proches.
+function resoluble(m,n,zone){
+  const etat=new Uint8Array(N),liste=[]; // 0 inconnue, 1 ouverte, 2 mine trouvée
+  let reste=N-MINES;const ouvre=i=>{if(!etat[i]){etat[i]=1;reste--;liste.push(i)}};
+  for(const i of zone)ouvre(i);
+  for(let avance=true;avance&&reste;){
+    avance=false;const vue=new Map;
+    for(let k=0;k<liste.length;k++){
+      const i=liste[k],u=[];let r=n[i];for(const j of autour[i])if(etat[j]===2)r--;else if(!etat[j])u.push(j);
+      if(!u.length)continue;
+      if(!r){u.forEach(ouvre);avance=true}else if(r===u.length){for(const j of u)etat[j]=2;avance=true}else vue.set(i,[u,r]);
+    }
+    if(avance)continue;
+    for(const[i,[u,r]]of vue){
+      for(let dy=-2;dy<3;dy++)for(let dx=-2;dx<3;dx++){
+        const x=i%W+dx,y=(i/W|0)+dy;if(x<0||y<0||x>=W||y>=H||!(dx||dy))continue;
+        const v=vue.get(y*W+x);if(!v)continue;
+        const seul=u.filter(j=>!v[0].includes(j));if(r-v[1]!==seul.length)continue;
+        const sur=v[0].filter(j=>!u.includes(j));if(!seul.length&&!sur.length)continue;
+        for(const j of seul)etat[j]=2;sur.forEach(ouvre);avance=true;break;
+      }
+      if(avance)break;
+    }
+  }
+  return !reste;
+}
 
 // Tirage au hasard jusqu'à trouver une seule zone de 16 à 20 cases, qui ne soit pas un simple rectangle
 function creer(type){
   format(type);
   let secours=null;
-  for(let essai=0;essai<3000;essai++){
+  for(let essai=0;essai<20000;essai++){
     const m=new Array(N).fill(0);for(let k=0;k<MINES;){const i=Math.random()*N|0;if(!m[i]){m[i]=1;k++}}
     const n=compter(m),vu=new Set,zones=[];
     for(let i=0;i<N;i++){
@@ -36,6 +69,7 @@ function creer(type){
       const z=new Set([i]),pile=[i];while(pile.length){const q=pile.pop();vu.add(q);if(!n[q])for(const j of autour[q])if(!z.has(j)){z.add(j);pile.push(j)}}
       if(z.size<16||z.size>20)continue;
       const X=[...z].map(q=>q%W),Y=[...z].map(q=>q/W|0),h=Math.min(...Y),b=Math.max(...Y);
+      if(!resoluble(m,n,z))continue;
       if(h<3||b>H-5){secours=secours||[m,z];continue}
       if((Math.max(...X)-Math.min(...X)+1)*(b-h+1)>z.size)zones.push(z);else secours=[m,z];
     }
@@ -84,6 +118,7 @@ function dessiner(){
   g.fillStyle='#fcf9ef';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(P.ouvert[y*W+x])g.fillRect(x*CW,y*CH,CW+.35,CH+.35);
   g.fillStyle='#000';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x;if(P.ouvert[i]&&nb[i])g.fillText(nb[i],(x+.5)*CW,(y+.5)*CH+5.2*K)}
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(P.place[y*W+x])mine(x,y);
+  const t=1/Z;g.strokeStyle='#000';g.lineWidth=t;g.strokeRect(-t/2,-t/2,W*CW+t,H*CH+t); // trait noir fin : les limites du terrain
 }
 function mine(x,y){
   g.fillStyle='#8cc0e2';g.fillRect(x*CW+.4,y*CH+.4,CW-.8,CH-.8);
@@ -94,14 +129,14 @@ function mine(x,y){
 }
 
 // ----- doigts : toucher, déplacer, zoomer à deux doigts (molette sur PC)
-const ZMAX=3.5,MARGE=96; // la marge permet de remonter les dernières lignes au-dessus de l'ovale
+const ZMAX=3.5;
 function zoom(z,x,y){
   Z=Math.min(ZMAX,Math.max(Z0,z));
-  const m=3*CW*Z*Math.min(1,(Z-Z0)/.25),bas=HH-H*CH*Z; // agrandi : 3 cases de marge tout autour du terrain
-  const l=390-390*Z,c0=Math.max(0,l)/2;ZX=Math.min(c0+m,Math.max((l<0?l:c0)-m,x));ZY=Math.min(Math.max(HAUT,bas)+m,Math.max(Math.min(bas,HAUT)-MARGE-m,y));
+  const m=3*CW*Z*Math.min(1,(Z-Z0)/.25),bas=HH-OVALE-CH*Z0/2-H*CH*Z; // agrandi : 3 cases de marge tout autour du terrain
+  const l=390-390*Z,c0=Math.max(0,l)/2;ZX=Math.min(c0+m,Math.max((l<0?l:c0)-m,x));ZY=Math.min(HAUT+m,Math.max(Math.min(bas,HAUT)-m,y));
   if(!dem)dem=requestAnimationFrame(()=>{dem=0;dessiner()});
 }
-let dem=0;const doigts=new Map;let glisse=0,ech=1;
+let dem=0;const doigts=new Map;let glisse=0;
 const lieu=e=>{const r=$('tel').getBoundingClientRect();return[(e.clientX-r.left)/ech,(e.clientY-r.top)/ech]};
 const loin=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])||1;
 toile.onpointerdown=e=>{if(e.button)return;if(!doigts.size)glisse=0;const p=lieu(e);doigts.set(e.pointerId,{p,d:p});if(doigts.size>1)glisse=99;try{toile.setPointerCapture(e.pointerId)}catch{}};
@@ -199,7 +234,7 @@ addEventListener('pagehide',()=>{garder();pause()});addEventListener('pageshow',
 setInterval(()=>{if(depuis)garder()},5000);
 
 function taille(){
-  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);HAUT=$('encoche').offsetHeight/ech+12;hauteur();DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
+  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);const depart=Z===Z0;hauteur();if(depart)Z=Z0;DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
   const s=$('tel').style;s.height=HH+'px';s.transform=`scale(${ech}) translateX(-50%)`;
   for(const k of['fond','terrain','vitre']){$(k).width=Math.round(390*DP);$(k).height=Math.round(HH*DP)}
   if(vitre)finVitre();zoom(Z,ZX,Z===Z0?HAUT:ZY);dessiner();lancer();
