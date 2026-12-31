@@ -1,0 +1,40 @@
+# Demandes à vérifier avant chaque mise en ligne
+
+Vérifier chaque point avec et sans zoom, pour la partie rapide et la partie longue.
+Ne rien publier si un essai échoue.
+
+## Accueil
+- Mines réalistes sous l'eau, avec leurs chaînes, qui se balancent légèrement ; quelques bulles
+- « Reprendre » seulement si une partie est en cours
+- Ovale étroit sans texte : rond vert à un bateau (rapide), rond bleu à trois bateaux (longue)
+- Confirmation avant d'abandonner une partie en cours
+- Numéro de version en bas
+- Passage en douceur de l'eau vers la mer et le ciel
+
+## Partie
+- Rapide : 11 × 22 cases, 37 mines ; longue : 15 × 32 cases, 74 mines
+- Départ : une seule zone ouverte de 16 à 20 cases, différente à chaque partie
+- Espace visible à gauche, à droite et en haut de la grille, même sans zoom ; jusqu'à 3 cases de marge en zoomant
+- Zoom à deux doigts, déplacement à un doigt
+- Cases ouvertes blanc ivoire, chiffres noirs sans gras, aucun contour
+- Cases cachées : la mer et le ciel, sans quadrillage
+- Mines posées : mine noire avec reflet sur carré bleu
+- Départ sur le bouton bleu ; bouton bleu un peu plus foncé quand il est actif ; aucun cercle autour des boutons
+- Aucun compteur, aucun chronomètre, aucun bouton « Annuler »
+
+## Erreur
+- L'écran se fend, les morceaux tombent jusqu'au bout, environ 3 secondes, sans clic ni halo blanc
+- Rien ne s'ouvre, la partie continue
+
+## Victoire
+- Mouette réaliste sur une houle lente, tête au-dessus de l'horizon
+- Temps comparé aux 7 dernières parties de même taille, sans dates
+- Un seul bouton : « Nouvelle partie »
+
+## Téléphone
+- Aucun son : la musique d'une autre application n'est jamais coupée
+- Fonctionne sans connexion
+- Temps arrêté quand on quitte le jeu ou que l'écran s'éteint ; partie toujours conservée, même après une mise à jour
+- Boutons du téléphone accessibles, aucun message de Chrome, pas de bande blanche en haut
+- Le retour du téléphone ramène à l'accueil
+- Logo : bateau en papier réaliste sur fond bleu vif
