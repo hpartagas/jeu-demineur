@@ -12,7 +12,7 @@ Ne rien publier si un essai échoue.
 - Passage en douceur de l'eau vers la mer et le ciel
 
 ## Partie
-- Rapide : 11 × 22 cases, 37 mines ; longue : 15 × 32 cases, 74 mines
+- Rapide : 11 × 22 cases, 43 mines ; longue : 15 × 32 cases, 85 mines
 - Départ : une seule zone ouverte de 16 à 20 cases, différente à chaque partie
 - Une case entière d'espace à gauche, à droite et en haut de la grille, même sans zoom et après avoir fait glisser ; 3 cases en zoomant
 - Sans zoom, toute la grille est visible au-dessus de l'ovale
