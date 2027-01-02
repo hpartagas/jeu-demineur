@@ -39,5 +39,7 @@ Ne rien publier si un essai échoue.
 - Fonctionne sans connexion
 - Temps arrêté quand on quitte le jeu ou que l'écran s'éteint ; partie toujours conservée, même après une mise à jour
 - Boutons du téléphone accessibles, aucun message de Chrome, pas de bande blanche en haut
+- Bande de l'heure exactement de la couleur du haut du décor, sur tous les écrans et pendant le passage
+- Aucun trait entre le jeu et la bande des boutons du bas
 - Le retour du téléphone ramène à l'accueil
 - Logo : bateau en papier réaliste sur fond bleu vif

@@ -1,6 +1,6 @@
 // Règles du jeu, écrans, sauvegarde. Les décors sont dans decors.js.
 'use strict';
-const VERSION='2.1';
+const VERSION='2.2';
 // Deux formats, même proportion de mines (18 %)
 const FORMATS={rapide:{w:11,h:22,mines:43},longue:{w:15,h:32,mines:85}};
 // tailles possibles d'une partie enregistrée, y compris celles d'avant la version 1.7
@@ -171,13 +171,20 @@ function finVitre(){vitre=null;$('vitre').hidden=true;$('vitre').getContext('2d'
 
 // ----- écrans
 // couleur de la barre de l'heure, prise en haut de chaque décor pour s'y fondre
-const HAUTS={accueil:'#37bfe7',passage:'#94afbf',partie:'#94afbf',fini:'#94afbf',victoire:'#7dafe5'};
+const HAUTS={accueil:[55,191,231],passage:[55,191,231],partie:[148,175,191],fini:[148,175,191],victoire:[125,175,229]};
+let haut=''; // couleur actuelle de cette barre
+function barre(e,k=0){ // k : avancée du passage de l'eau vers le ciel, par petits paliers
+  k=Math.round(lisse(.35,.95,k)*12)/12;const q=HAUTS[e].map((v,i)=>Math.round(v+(HAUTS.partie[i]-v)*k)).join();
+  if(q!==haut){haut=q;document.querySelector('meta[name=theme-color]').content='#'+q.split(',').map(v=>(+v).toString(16).padStart(2,'0')).join('')}
+}
+// Le haut du décor part exactement de la couleur de la barre, puis s'en éloigne peu à peu : aucune limite visible
+function fondre(){const d=cf.createLinearGradient(0,0,0,110);d.addColorStop(0,`rgb(${haut})`);d.addColorStop(.06,`rgb(${haut})`);d.addColorStop(.45,`rgba(${haut},.5)`);d.addColorStop(1,`rgba(${haut},0)`);cf.fillStyle=d;cf.fillRect(-400,0,1200,110)}
 let ecran='accueil',t0=0,boucle=0;const DUREE=calme?10:3600;
 const cf=$('fond').getContext('2d');c=cf;
 function va(e){
   if(ecran==='partie'&&e!=='partie'){garder();pause()}
   if(ecran==='fini')P=null;
-  ecran=e;t0=performance.now();document.querySelector('meta[name=theme-color]').content=HAUTS[e];if(vitre&&e!=='partie')finVitre();doigts.clear();
+  ecran=e;t0=performance.now();barre(e);if(vitre&&e!=='partie')finVitre();doigts.clear();
   $('menu').classList.toggle('off',e!=='accueil');$('panneau').hidden=e!=='victoire';
   for(const k of['terrain','ovale'])$(k).classList.toggle('off',e!=='partie');
   if(e==='accueil'){$('reprendre').hidden=!charger();demander(null)}
@@ -191,10 +198,11 @@ function image(now){
   cf.setTransform(DP*s,0,0,DP*s,DP*195*(1-s),0);
   try{
   if(ecran==='accueil')eau(t,0,0);
-  else if(ecran==='passage'){const k=(now-t0)/DUREE;if(k>=1){va('partie');return image(now)}sortie(t,k)}
+  else if(ecran==='passage'){const k=(now-t0)/DUREE;if(k>=1){va('partie');return image(now)}barre('passage',k);sortie(t,k)}
   else if(ecran==='victoire')mouette(t);
   }catch(e){console.warn(e);cf.restore()} // un décor en défaut ne doit jamais figer le jeu
-  if(!['accueil','passage','victoire'].includes(ecran)){cf.drawImage(im['mer-gris'],0,0,390,844);if(!vitre)return} // pendant le jeu, rien ne tourne : la batterie est ménagée
+  if(!['accueil','passage','victoire'].includes(ecran)){cf.drawImage(im['mer-gris'],0,0,390,844);fondre();if(!vitre)return} // pendant le jeu, rien ne tourne : la batterie est ménagée
+  fondre();
   lancer();
 }
 function victoire(){
@@ -234,7 +242,9 @@ addEventListener('pagehide',()=>{garder();pause()});addEventListener('pageshow',
 setInterval(()=>{if(depuis)garder()},5000);
 
 function taille(){
-  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=larg/390;HH=Math.round(h/ech);const depart=Z===Z0;hauteur();if(depart)Z=Z0;DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
+  const l=innerWidth,h=innerHeight,larg=Math.min(l,h*390/700);ech=(larg+(larg<l?0:1.6))/390;HH=Math.ceil(h/ech)+1; // dépasse d'un cheveu, pour ne jamais laisser voir un trait en bas
+  document.body.style.background=larg<l-1?'#0b2c40':'#577688'; // sur le téléphone : couleur de la bande des boutons du bas
+  const depart=Z===Z0;hauteur();if(depart)Z=Z0;DP=Math.min(3,Math.max(1,ech*(devicePixelRatio||1)));
   const s=$('tel').style;s.height=HH+'px';s.transform=`scale(${ech}) translateX(-50%)`;
   for(const k of['fond','terrain','vitre']){$(k).width=Math.round(390*DP);$(k).height=Math.round(HH*DP)}
   if(vitre)finVitre();zoom(Z,ZX,Z===Z0?HAUT:ZY);dessiner();lancer();
